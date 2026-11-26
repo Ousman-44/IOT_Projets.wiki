@@ -2,11 +2,10 @@
 
 ## 1. Introduction rapide
 En une à deux phrases : **que fait le prototype**, **quelles données il mesure/traite**, et **quelle action ou visualisation il produit** (ex. : *« Ce prototype mesure la température et l'humidité via un capteur Grove DHT22 sur ESP32, publie les données sur un broker MQTT et affiche un tableau de bord temps réel sous Node-RED avec alerte visuelle. »*).
-
-![Photo du prototype en fonctionnement](../hardware/photos/prototype-overview.jpg)
-*Caption : Prototype câblé et alimenté montrant l'ESP32, les capteurs et le retour d'état.*
+<img width="1235" height="902" alt="Capture d&#39;écran 2026-11-26 170359" src="https://github.com/user-attachments/assets/99183313-6fa6-458d-9953-3df9a22da3f1" />
 
 ---
+
 
 ## 2. Project Overview (Aperçu général)
 Explique ici l'architecture globale du système de bout en bout :
