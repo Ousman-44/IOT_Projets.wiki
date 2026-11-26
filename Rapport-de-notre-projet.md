@@ -13,7 +13,7 @@ Explique ici l'architecture globale du système de bout en bout :
 1. **Acquisition (Edge / ESP32) :** lecture des capteurs / entrées utilisateur.
 2. **Transport (Réseau / MQTT) :** connexion Wi-Fi, topics `publish` et `subscribe`, format des messages (JSON ou valeur brute).
 3. **Traitement & Supervision (Node-RED) :** réception, traitement/seuils, dashboard, éventuelles commandes retour vers l'ESP32.
-![alt]("C:\Users\louis\OneDrive\Images\Captures d’écran\Capture d'écran 2026-11-26 164706.png")
+<img width="891" height="483" alt="Capture d&#39;écran 2026-11-26 164706" src="https://github.com/user-attachments/assets/7b73d97d-1f3f-49ed-914c-581d4d74f71f" />
 
 ---
 
@@ -27,19 +27,13 @@ Listez ici les outils nécessaires et les liens tutoriels utilisés par l'équip
 
 ---
 
-## 4. Parts Required (Composants nécessaires)
+## 4. Composants nécessaires
 
 ### Modules, capteurs et actionneurs
-| Composant / Référence exacte | Rôle dans le projet | Interface / Broches ESP32 | Lien / Datasheet |
-| :--- | :--- | :--- | :--- |
-| Carte de développement ESP32 | Microcontrôleur Wi-Fi & logique | — | [Lien ref] |
-| Grove DHT22 (ou autre capteur/lecteur) | Mesure T° / Humidité (ou badge RFID) | `GPIO XX` | [Lien ref] |
+
 
 ### Autres composants et connectique
-* Boutons poussoirs / interrupteurs (préciser pull-up / pull-down)
-* Résistances (valeurs en $\Omega$, ex. $220\ \Omega$, $10\ \text{k}\Omega$)
-* Potentiomètres / LEDs / buzzers / relais
-* Câbles dupont / adaptateur Grove / breadboard / alimentation
+
 
 ---
 
