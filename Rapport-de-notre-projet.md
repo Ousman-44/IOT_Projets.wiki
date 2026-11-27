@@ -1,14 +1,13 @@
 # Projet Systèmes Embarqués Biomédicaux — ESP32, MQTT & Node-RED
 
 ## 1. Introduction rapide
-En une à deux phrases : **que fait le prototype**, **quelles données il mesure/traite**, et **quelle action ou visualisation il produit** (ex. : *« Ce prototype mesure la température et l'humidité via un capteur Grove DHT22 sur ESP32, publie les données sur un broker MQTT et affiche un tableau de bord temps réel sous Node-RED avec alerte visuelle. »*).
+Ce prototype mesure la température et l'humidité via un capteur DHT11 sur ESP32, ainsi que les BPM et le SPO2 grace à un capteur digital, puis publie les données sur un broker MQTT et affiche un tableau de bord temps réel sous Node-RED avec alerte visuelle possible en cas de dépassement du seuil d'humidité.
 <img width="1235" height="902" alt="Capture d&#39;écran 2026-11-26 170359" src="https://github.com/user-attachments/assets/99183313-6fa6-458d-9953-3df9a22da3f1" />
 
 ---
 
 
 ## 2. Project Overview (Aperçu général)
-Explique ici l'architecture globale du système de bout en bout :
 1. **Acquisition (Edge / ESP32) :** lecture des capteurs / entrées utilisateur.
 2. **Transport (Réseau / MQTT) :** connexion Wi-Fi, topics `publish` et `subscribe`, format des messages (JSON ou valeur brute).
 3. **Traitement & Supervision (Node-RED) :** réception, traitement/seuils, dashboard, éventuelles commandes retour vers l'ESP32.
@@ -17,7 +16,6 @@ Explique ici l'architecture globale du système de bout en bout :
 ---
 
 ## 3. Prérequis
-Listez ici les outils nécessaires et les liens tutoriels utilisés par l'équipe :
 * **Environnement ESP32 (Arduino IDE / PlatformIO) :** support carte ESP32 installé, gestionnaire de bibliothèques prêt.
 * **Broker MQTT :** adresse/port du broker (ex. broker local TP ou public), identifiants si utilisés.
   * *Référence :* [ESP32 MQTT Publish Subscribe with Arduino IDE (Random Nerd Tutorials)](https://randomnerdtutorials.com/esp32-mqtt-publish-subscribe-arduino-ide/)
@@ -57,11 +55,6 @@ Le Raspberry Pi héberge le broker MQTT et Node-RED, qui permettent de centralis
 Lorsque la surveillance est activée, Node-RED compare l'humidité mesurée à un seuil défini de 60 %. Si ce seuil est atteint ou dépassé, une commande MQTT est envoyée au nœud de pilotage pour allumer la LED. Dans le cas contraire, ou lorsque la surveillance est désactivée, la LED reste éteinte.
 
 Le système permet ainsi de combiner l'acquisition de données biomédicales, le diagnostic des équipements et le déclenchement automatique d'une alerte visuelle.
-### Schémas électriques simplifiés
-Réalisés sur **Wokwi** (`https://wokwi.com/`) ou **Cirkit Designer** (`https://app.cirkitdesigner.com/project`) :
-
-![Schéma électrique ESP32 et capteurs](../hardware/schemas/schema-electrique-wokwi.png)
-*Schéma électrique simplifié : connexions d'alimentation, masse commune (GND) et broches GPIO.*
 
 ---
 
