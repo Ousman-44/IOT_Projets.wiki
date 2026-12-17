@@ -2,7 +2,6 @@
 
 Code, flow Node-RED et images : [dossier P2 du dépôt](https://github.com/Ousman-44/IOT_Projets/tree/main/P2). Partie Infrastructure : [Rapport de notre projet](https://github.com/Ousman-44/IOT_Projets/wiki/Rapport-de-notre-projet).
 
-> Les passages **[À COMPLÉTER]** attendent vos mesures et vos captures. Les relire tous, puis supprimer cette ligne.
 
 ## 1. Thématique et cas d'usage
 
@@ -20,7 +19,7 @@ Le rythme cardiaque (ECG, AD8232) est affiché en complément. Il n'entre pas da
 
 ## 2. Architecture
 
-![Architecture](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/architecture_tinyml.png)
+<img width="2400" height="1560" alt="architecture_tinyml" src="https://github.com/user-attachments/assets/762ef2ca-e71d-4dc7-bdf1-864dcadb3a40" />
 
 | Topic MQTT | De | Vers | Exemple |
 |---|---|---|---|
@@ -86,7 +85,7 @@ La séparation est faite **par personne** : le modèle est donc testé sur des g
 ### Import dans Edge Impulse
 *Data acquisition > Upload data* : dossier `training` en catégorie Training, dossier `testing` en catégorie Testing, étiquette déduite du nom de fichier.
 
-![Data acquisition](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/data_acquisition.png)
+<img width="760" height="806" alt="data_acquisition" src="https://github.com/user-attachments/assets/fa26565e-5b4e-4c3d-ade5-3d6e6db89209" />
 
 Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répartis en 3872 pour l'entraînement et 1035 pour le test (79 % / 21 %).
 
@@ -99,7 +98,7 @@ Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répart
 | Traitement | Spectral Analysis | une chute se distingue par sa force et ses fréquences |
 | Apprentissage | Classification | 3 classes |
 
-![Create impulse](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/create_impulse.png)
+<img width="1540" height="817" alt="create_impulse" src="https://github.com/user-attachments/assets/ae4fe179-d4c6-4e71-82ce-21d21b8f90af" />
 
 ### Traitement du signal
 Spectral Analysis remplace 600 valeurs par 39 caractéristiques (13 par axe), avec une FFT de longueur 16 et sans filtre :
@@ -107,7 +106,7 @@ Spectral Analysis remplace 600 valeurs par 39 caractéristiques (13 par axe), av
 - **Asymétrie et kurtosis** : forme du signal. Un pic isolé donne une kurtosis forte, une marche régulière une kurtosis faible.
 - **Puissance par bande de fréquences** : marcher concentre l'énergie dans les basses fréquences, un choc l'étale.
 
-![Feature explorer](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/feature_explorer.png)
+<img width="730" height="457" alt="data_explorer" src="https://github.com/user-attachments/assets/d7fb3383-5fe3-48f8-b996-12a8bf4dbf80" />
 
 Le Feature explorer montre trois groupes bien séparés. `Repos_Normal` est nettement isolé, car un capteur immobile donne une énergie presque nulle. `Activite_Normale` est la classe la plus étalée : elle regroupe des gestes très différents, de la marche au saut. Quelques points se mélangent entre `Activite_Normale` et `Chute_Detresse` : certains gestes brusques, comme trébucher ou s'asseoir vite, peuvent ressembler à un impact. Quelques activités se trouvent aussi dans le groupe du repos, probablement des gestes lents. Cette vue est une projection en 2D de 39 caractéristiques : elle donne une tendance, pas une mesure de performance.
 
@@ -122,7 +121,7 @@ Réseau : 39 entrées, Dense 20, Dense 10, 3 sorties (softmax), soit 1 043 param
 | Précision en validation (int8) | 96,4 % |
 | Perte en validation | 0,13 |
 
-![Résultat de l'entraînement](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/entrainement_validation.png)
+<img width="741" height="848" alt="entrainement_validation" src="https://github.com/user-attachments/assets/2d1b52cf-8429-4a5e-a605-8a6512eef902" />
 
 En validation, le modèle reconnaît 98,3 % des fenêtres de chute, et seulement 0,4 % des fenêtres d'activité sont prises pour une chute. La principale confusion est `Activite_Normale` classée en `Repos_Normal` (7,6 %) : certains gestes lents contiennent des moments presque immobiles. Sur la vue ci-dessous, ce sont les points rouges du groupe de droite.
 
@@ -134,7 +133,7 @@ Les données de validation sont tirées du jeu d'entraînement et peuvent venir 
 
 Précision du modèle int8, celui de la carte : **94,91 %**, sur 8 personnes absentes de l'entraînement. L'écart avec la validation (96,4 %) est faible : le modèle fonctionne aussi sur des personnes qu'il ne connaît pas.
 
-![Matrice de confusion du test, int8](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/test_int8.png)
+<img width="745" height="813" alt="test_int8" src="https://github.com/user-attachments/assets/9a98fb95-ebba-4654-b5bf-ede655b2e4bc" />
 
 **Analyse des erreurs**
 - **Chutes : 98,8 % des fenêtres sont reconnues**, 1,2 % sont prises pour une activité. C'est l'erreur la plus grave, et l'une des plus rares.
@@ -158,7 +157,7 @@ La quantification int8 remplace les nombres de 32 bits par des entiers de 8 bits
 | RAM | 3,1 Ko | 3,1 Ko |
 | Flash (classifieur) | 14,7 Ko | 15,1 Ko |
 
-![Deployment](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/deployment.png)
+<img width="845" height="687" alt="deployment" src="https://github.com/user-attachments/assets/f53a1f63-b642-4bb7-929d-8fac7cb1825e" />
 
 La quantification rend le classifieur plus rapide, mais la latence totale change à peine : presque tout le temps est pris par le calcul des caractéristiques, qui reste le même. La RAM est identique et la Flash n'est pas réduite. Notre réseau est très petit (1 043 paramètres), donc il y a peu à gagner : la quantification est surtout utile pour de gros modèles. La précision baisse de 0,4 point.
 
