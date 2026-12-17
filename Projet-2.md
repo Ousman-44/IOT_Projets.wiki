@@ -241,25 +241,206 @@ Un nouvel onglet **TinyML** s'ajoute aux onglets existants, qui ne sont pas modi
 
 ## 11. Modèle ECG avec l'AD8232
 
-**[À COMPLÉTER par Ela]**
-
 ### Objectif et classes
-**[À COMPLÉTER par Ela]**
+
+Le modèle de chute (sections 3 à 9) observe **le corps** de la personne. Ce second modèle observe **le cœur** : à partir du signal ECG de l'AD8232, il reconnaît le niveau d'effort cardiaque.
+
+| Classe | Situation | Rôle |
+|---|---|---|
+| `repos` | personne assise, au calme | situation **normale** |
+| `marche` | effort léger | situation normale |
+| `course` | effort intense | situation à surveiller chez un patient cardio-vasculaire |
+
+L'intérêt est de **croiser** ce que dit le cœur avec ce que dit le corps (voir « Utilisation dans le projet ») : un cœur qui bat « comme en course » alors que le corps est immobile peut signaler une tachycardie au repos.
 
 ### Origine des données
-**[À COMPLÉTER par Ela : nom du jeu, lien, auteurs, licence, nombre de personnes, fréquence]**
+
+Aucune donnée n'a été collectée par le groupe : nous utilisons un jeu de données open source.
+
+| Élément | Valeur |
+|---|---|
+| Nom | Glasgow University ECG Database (**GUDB**) : *High precision ECG Database with annotated R peaks, recorded and filmed under realistic conditions* |
+| Auteurs | L. Howell et B. Porr, Université de Glasgow (2018) |
+| Lien | http://researchdata.gla.ac.uk/716/ (miroir : https://github.com/berndporr/ECG-GUDB) |
+| DOI | 10.5525/gla.researchdata.716 (miroir GitHub : 10.5281/zenodo.10925419) |
+| Licence | **[À VÉRIFIER par Ela : licence indiquée sur la page de téléchargement]** |
+| Sujets | 25 personnes (numérotées 00 à 24) |
+| Activités | 5 tâches de 2 minutes : assis, test de maths sur tablette, marche sur tapis, course sur tapis, vélo à bras |
+| Voies | Einthoven II et III (câbles), et ceinture thoracique (≈ V2-V1) |
+| Fréquence | 250 Hz, 24 bits |
+| Particularités | signaux bruts (non filtrés, couplage DC), pics R annotés, vidéos des sujets |
+
+**Pourquoi ce jeu de données :**
+- même fréquence que notre acquisition sur l'ESP32 (**250 Hz**, une lecture toutes les 4 ms) ;
+- des activités qui correspondent aux classes du modèle de chute (repos, activité) ;
+- toutes les classes sont **démontrables en direct** (s'asseoir, marcher, courir sur place), contrairement à un jeu de données de maladies cardiaques.
 
 ### Préparation des données
-**[À COMPLÉTER par Ela : format, découpage en fenêtres, répartition entraînement / test]**
+
+**Correspondance entre les activités GUDB et nos classes :**
+
+| Activité GUDB | Classe | Gardée ? |
+|---|---|---|
+| `sitting` | `repos` | ✅ |
+| `walking` | `marche` | ✅ |
+| `jogging` | `course` | ✅ |
+| `maths` | — | ❌ difficile à distinguer de `repos` et à démontrer |
+| `hand_bike` | — | ❌ pas d'équivalent dans le modèle de chute |
+
+**Étapes :**
+1. Extraction de la voie ECG : **[À COMPLÉTER par Ela : voie utilisée (Einthoven II ?) et outil utilisé]**.
+2. Découpage de chaque enregistrement de 2 minutes en **fenêtres de 4 s** (1 000 points à 250 Hz).
+3. Mise à l'échelle du signal : les valeurs importées sont centrées autour de 0 (environ −4 à +6) **[À COMPLÉTER par Ela : méthode exacte de normalisation]**.
+4. Export en CSV, **un fichier par fenêtre**, nommé `<classe>.s<sujet>_w<fenêtre>` (exemple : `repos.s24_w57`). Edge Impulse lit le label dans le début du nom de fichier.
+5. Import dans Edge Impulse (projet `ECG-AD8232`, cible **FireBeetle ESP32**).
+
+**Séparation entraînement / test par personne.** Pour mesurer la capacité du modèle à reconnaître des personnes **jamais vues**, aucun sujet n'apparaît des deux côtés :
+
+| | Sujets | Fenêtres | repos | marche | course |
+|---|---|---|---|---|---|
+| Entraînement | 20 sujets (00 à 24 sauf ceux du test) | 3 397 (79,6 %) | 1 097 | 1 140 | 1 160 |
+| Test | **03, 08, 13, 18, 23** | 870 (20,4 %) | 290 | 290 | 290 |
+
+Les classes sont **équilibrées**, il n'a donc pas été nécessaire de pondérer les classes à l'entraînement.
 
 ### Chaîne Edge Impulse et entraînement
-**[À COMPLÉTER par Ela : blocs, paramètres, époques, captures]**
+
+**[Capture : conception de la chaîne (Create impulse)]**
+
+| Bloc | Paramètres |
+|---|---|
+| Time series data | fenêtre **4 000 ms**, pas 4 000 ms (chaque échantillon = une fenêtre), **250 Hz**, axe `ecg` |
+| Spectral Analysis | filtre **passe-bas 40 Hz** (ordre 6), FFT **1 024 points**, log du spectre activé, chevauchement des trames FFT activé → **169 caractéristiques** |
+| Classification | réseau dense **169 → 20 → 10 → 3** |
+
+**Choix du traitement du signal : trois versions essayées**
+
+| Version | Filtre | FFT | Observation |
+|---|---|---|---|
+| v0 | aucun | 256 | FFT trop grossière : une case ≈ 1 Hz ≈ **60 BPM**, impossible de séparer 70 et 110 BPM |
+| v1 | passe-haut 0,5 Hz | 1 024 | parmi les 5 caractéristiques les plus importantes, **3 sont autour de 50 Hz** (49,93-50,17 Hz, 50,66-50,9 Hz, 51,15-51,39 Hz) |
+| **v2 (retenue)** | **passe-bas 40 Hz** | 1 024 | les caractéristiques à 50 Hz disparaissent |
+
+**Le problème du 50 Hz (v1).** 50 Hz n'est pas un signal cardiaque : c'est le **parasite du réseau électrique** (GUDB a été enregistré au Royaume-Uni). Son intensité varie selon l'activité (tapis roulant, câbles en mouvement). Le modèle apprenait donc l'**environnement d'enregistrement**, ce qui ne se retrouverait pas sur notre AD8232. Le passe-bas à 40 Hz supprime ce parasite tout en gardant l'information utile de l'ECG.
+
+**[Capture : Feature importance v1 (avec 50 Hz)]**
+
+**Caractéristiques les plus importantes après correction (v2) :**
+
+| Rang | Caractéristique | Interprétation |
+|---|---|---|
+| 1 | Kurtosis | signal plus ou moins « pointu » : pics QRS nets au repos, noyés dans le bruit en course |
+| 2 | RMS | amplitude moyenne du signal |
+| 3 | Skewness | asymétrie du signal |
+| 4 | Spectral Power 2,56-2,81 Hz | **154 à 169 BPM** : la fréquence cardiaque en course |
+| 5 | Spectral Power 0,61-0,85 Hz | 37 à 51 BPM : plutôt respiration ou dérive lente |
+
+**[Capture : Feature importance v2]**
+
+**Feature explorer.** `repos` forme un groupe assez bien séparé. `marche` et `course` restent mélangées : leurs fréquences cardiaques se recouvrent, surtout entre une marche rapide et une course lente.
+
+**[Capture : Feature explorer v2]**
+
+L'option « Improve low frequency resolution », qui aurait affiné l'analyse autour de la fréquence cardiaque, n'a pas pu être utilisée : avec une FFT de 1 024, Edge Impulse exige au moins 5 120 points par fenêtre, alors que nos fenêtres en ont 1 000.
+
+**Hyperparamètres d'entraînement :**
+
+| Paramètre | Valeur |
+|---|---|
+| Époques | **[À VÉRIFIER par Ela]** |
+| Taux d'apprentissage | 0,0005 |
+| Taille de lot | 32 |
+| Validation | 20 % (tirée au hasard parmi les fenêtres d'entraînement) |
+| Augmentation de données | **[À VÉRIFIER par Ela]** |
+| Profilage int8 | activé |
+
+**Résultats en validation :** précision **78,8 %**, perte 0,95, AUC 0,92, F1 pondéré 0,79.
+
+| Vraie classe ↓ / Prédite → | course | marche | repos | F1 |
+|---|---|---|---|---|
+| course | **80,8 %** | 13,7 % | 5,6 % | 0,82 |
+| marche | 12,4 % | **72,2 %** | 15,4 % | 0,74 |
+| repos | 2,9 % | 12,7 % | **84,4 %** | 0,81 |
+
+**[Capture : Last training performance]**
 
 ### Résultats et analyse des erreurs
-**[À COMPLÉTER par Ela : précision sur le jeu de test, matrice de confusion, classes qui se confondent et pourquoi]**
+
+**Résultats sur le jeu de test (5 sujets jamais vus) : précision 69,1 %** (AUC 0,86, précision pondérée 0,71, rappel pondéré 0,69, F1 pondéré 0,69).
+
+| Vraie classe ↓ / Prédite → | course | marche | repos | F1 |
+|---|---|---|---|---|
+| course | **66,9 %** | 29,7 % | 3,4 % | 0,78 |
+| marche | 4,1 % | **52,4 %** | 43,5 % | 0,54 |
+| repos | 1,0 % | 11,0 % | **87,9 %** | 0,75 |
+
+**[Capture : Model testing]**
+
+**Analyse :**
+- **Écart validation / test (78,8 % → 69,1 %).** La validation est tirée au hasard parmi les fenêtres d'entraînement : elle contient des fenêtres des **mêmes personnes**. Le test porte sur des personnes **nouvelles**. L'écart montre que la fréquence et la forme de l'ECG varient beaucoup d'une personne à l'autre.
+- **`marche` est la classe la plus difficile (F1 = 0,54).** Elle est confondue avec `repos` dans 43,5 % des cas : chez certains sujets, la marche sur tapis n'accélère que peu le cœur. Elle se situe entre les deux autres classes, ce qui la rend ambiguë dans les deux sens.
+- **`repos` et `course` ne se confondent presque jamais** (1,0 % et 3,4 %). Pour une alarme basée sur l'effort cardiaque, c'est le point important : les **fausses alarmes** (un repos pris pour une course) sont rares.
+- **Erreurs concentrées sur un sujet.** Plusieurs fenêtres `repos` du sujet **23** sont classées `course` : ce sujet a probablement un signal ou une fréquence cardiaque au repos atypique. C'est une limite des modèles entraînés sur peu de personnes (20 sujets).
+
+**Améliorations essayées :**
+
+| Essai | Modification | Précision de test | F1 `marche` | Repos pris pour course |
+|---|---|---|---|---|
+| 0 | Chaîne v2 de base | 69,1 % | 0,54 | 1,0 % |
+| 1 | **[À COMPLÉTER par Ela : StandardScaler ou Dropout ?]** | 68,7 % | 0,52 | **6,6 %** |
+
+L'essai 1 améliore la détection de `course` (66,9 % → 74,5 %) mais **multiplie par 6 les fausses alarmes** sur une personne au repos, et dégrade `marche` (52,4 % → 44,1 %). Pour un système d'alerte, c'est un mauvais compromis.
+
+**Optimisation (estimations Edge Impulse pour la FireBeetle ESP32, compilateur EON activé) :**
+
+| | Spectral features | Classifieur int8 | Classifieur float32 |
+|---|---|---|---|
+| Latence | 40 ms | **1 ms** | 6 ms |
+| RAM | 16,6 Ko | **1,5 Ko** | 1,9 Ko |
+| Flash | — | **17,6 Ko** | 24,8 Ko |
+| Total | | **41 ms, 16,6 Ko de RAM** | 46 ms, 16,6 Ko de RAM |
+| Précision (test) | | **[À COMPLÉTER : Run model testing en int8]** | 68,74 % |
+
+La quantification **int8** divise le temps du classifieur par 6 et réduit sa Flash de 29 %. L'effet sur le total reste faible, car c'est le **traitement du signal** (FFT de 1 024 points) qui domine. Le modèle complet utilise environ 3 % de la RAM de l'ESP32 (≈ 520 Ko).
 
 ### Utilisation dans le projet
-**[À COMPLÉTER par Ela : modèle embarqué ou non sur l'ESP32, et pourquoi]**
+
+**Le modèle est embarqué sur l'ESP32**, dans son propre programme `P2/AD8232.ino` (bibliothèque `ECG-AD8232_inferencing`, version int8 avec EON). Comme pour le modèle de chute, **on téléverse le programme du capteur à tester** : les deux modèles ne tournent pas en même temps. Les bibliothèques Arduino d'Edge Impulse de deux projets différents utilisent les mêmes noms de fonctions (`run_classifier()`, `EI_CLASSIFIER_…`) et entrent en conflit à la compilation. Edge Impulse propose une fusion « multi-impulse », mais son bloc de déploiement est réservé aux comptes Enterprise (un script open source existe : `edgeimpulse/multi-impulse-deployment-block`).
+
+**Câblage** (voir section 2) : OUTPUT → A2 (IO34), LO+ → D2 (IO25), LO− → D3 (IO26), 3.3V → 3V3, GND → GND. Pour se rapprocher de GUDB, les électrodes sont placées en **dérivation II** : RA sous la clavicule droite, LA en bas à gauche du ventre, RL en bas à droite.
+
+**Fonctionnement de `P2/AD8232.ino` :**
+
+| Partie du code | Rôle |
+|---|---|
+| `acquerirFenetre()` | lit l'AD8232 à la fréquence du modèle (`EI_CLASSIFIER_INTERVAL_MS`, soit **250 Hz**) jusqu'à remplir le buffer de **1 000 valeurs** (4 s). Abandonne la fenêtre si une électrode est décollée ou si l'échantillonnage prend du retard |
+| `executerTinyML()` | lance `run_classifier()`, affiche sur le Serial Monitor la confiance de chaque classe, la **classe prédite**, la **confiance** et les **temps d'inférence** (total, traitement du signal, classification) |
+| `tacheMQTT()` | tâche FreeRTOS séparée : gère le Wi-Fi et MQTT sans ralentir l'acquisition. Les données passent par des files (`fileECG`, `fileEtat`, `filePrediction`) |
+| `publierPrediction()` | publie un message JSON par classe sur `tinyml/AD8232/course`, `tinyml/AD8232/marche` et `tinyml/AD8232/repos` |
+| `publierEtat()` | publie l'état des électrodes sur `AD8232/etat`, `AD8232/LOplus` et `AD8232/LOmoins` ; aucune prédiction n'est publiée si une électrode est décollée |
+
+Exemple de message publié (valeurs d'exemple) :
+
+```json
+{"source":"AD8232","classe":"course","classe_modele":"course","confiance":0.9100,"predite":true,"classe_predite":"course","inference_ms":41.000,"dsp_ms":40,"classification_ms":1}
+```
+
+**Perspective : fusion avec le modèle de chute.** Si les deux modèles tournaient ensemble, Node-RED pourrait croiser ce que disent le corps et le cœur : un cœur plus « intense » que le corps est suspect.
+
+| Corps (MPU6050) ↓ / Cœur (ECG) → | repos | marche | course |
+|---|---|---|---|
+| Repos | ✅ RAS | 🟠 surveillance | 🚨 alarme critique (tachycardie au repos) |
+| Activité | ✅ RAS | ✅ RAS | 🟠 surveillance |
+| Chute | 🔴 alarme | 🔴 alarme | 🚨 alarme critique |
+
+Un délai de récupération de 2 à 3 minutes après une activité éviterait les fausses alarmes, car le cœur reste rapide quelques minutes après l'effort.
+
+**Limites propres au modèle ECG :**
+- capteurs différents (amplificateur Attys de GUDB contre AD8232) ;
+- **échelle du signal** : le programme donne au modèle les valeurs brutes de l'ADC (0 à 4 095), alors que les données d'entraînement sont centrées autour de 0 (environ −4 à +6). Sans mise à la même échelle, les prédictions sur la carte peuvent être faussées **[À VÉRIFIER par Ela]** ;
+- fenêtres de 4 s qui se suivent sans se chevaucher : une prédiction toutes les 4 s environ, et une résolution d'environ 15 BPM, juste pour séparer `repos` et `marche` ;
+- fréquence cardiaque très variable d'une personne à l'autre (exemple du sujet 23) ;
+- ce système n'est **pas un dispositif médical** : il signale une situation à vérifier, il ne pose pas de diagnostic.
 
 ## 12. Limites
 
