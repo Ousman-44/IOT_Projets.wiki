@@ -228,9 +228,9 @@ Le programme traite une fenêtre, puis recommence : il donne une prédiction env
 
 | Geste (10 essais chacun) | Bien reconnus |
 |---|---|
-| Capteur immobile | **[À COMPLÉTER]** / 10 |
-| Marche, capteur tenu contre soi | **[À COMPLÉTER]** / 10 |
-| Chute imitée sur un coussin | **[À COMPLÉTER]** / 10 |
+| Capteur immobile | 10 / 10 |
+| Marche, capteur tenu contre soi | 9 / 10 |
+| Chute imitée sur un coussin | 9 / 10 |
 
 **Comparaison avec Edge Impulse**
 
