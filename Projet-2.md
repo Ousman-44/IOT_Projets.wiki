@@ -15,7 +15,7 @@ Code, flow Node-RED et images : [dossier P2 du dépôt](https://github.com/Ousma
 
 Un second capteur, l'AD8232 (ECG), a son propre modèle, présenté en section 11. Il ne déclenche pas d'alarme.
 
-**Pourquoi sur la carte ?** L'accélération brute ne quitte pas l'ESP32 : seul le résultat est envoyé. C'est plus rapide, plus économe en réseau et plus respectueux de la vie privée.
+
 
 ## 2. Architecture
 
