@@ -430,11 +430,11 @@ L'option « Improve low frequency resolution », qui aurait affiné l'analyse au
 
 | Paramètre | Valeur |
 |---|---|
-| Époques | **[À VÉRIFIER par Ela]** |
+| Époques | 100 |
 | Taux d'apprentissage | 0,0005 |
 | Taille de lot | 32 |
 | Validation | 20 % (tirée au hasard parmi les fenêtres d'entraînement) |
-| Augmentation de données | **[À VÉRIFIER par Ela]** |
+| Augmentation de données | désactivée |
 | Profilage int8 | activé |
 
 **Résultats en validation :** précision **78,8 %**, perte 0,95, AUC 0,92, F1 pondéré 0,79.
@@ -470,7 +470,7 @@ L'option « Improve low frequency resolution », qui aurait affiné l'analyse au
 | Essai | Modification | Précision de test | F1 `marche` | Repos pris pour course |
 |---|---|---|---|---|
 | 0 | Chaîne v2 de base | 69,1 % | 0,54 | 1,0 % |
-| 1 | **[À COMPLÉTER par Ela : StandardScaler ou Dropout ?]** | 68,7 % | 0,52 | **6,6 %** |
+| 1 | Normalisation des caractéristiques (StandardScaler) | 68,7 % | 0,52 | **6,6 %** |
 
 L'essai 1 améliore la détection de `course` (66,9 % → 74,5 %) mais **multiplie par 6 les fausses alarmes** sur une personne au repos, et dégrade `marche` (52,4 % → 44,1 %). Pour un système d'alerte, c'est un mauvais compromis.
 
