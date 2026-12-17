@@ -276,7 +276,7 @@ Aucune donnée n'a été collectée par le groupe : nous utilisons un jeu de don
 | Auteurs | L. Howell et B. Porr, Université de Glasgow (2018) |
 | Lien | http://researchdata.gla.ac.uk/716/ (miroir : https://github.com/berndporr/ECG-GUDB) |
 | DOI | 10.5525/gla.researchdata.716 (miroir GitHub : 10.5281/zenodo.10925419) |
-| Licence | **[À VÉRIFIER par Ela : licence indiquée sur la page de téléchargement]** |
+| Licence | License: CC BY 4.0 |
 | Sujets | 25 personnes (numérotées 00 à 24) |
 | Activités | 5 tâches de 2 minutes : assis, test de maths sur tablette, marche sur tapis, course sur tapis, vélo à bras |
 | Voies | Einthoven II et III (câbles), et ceinture thoracique (≈ V2-V1) |
