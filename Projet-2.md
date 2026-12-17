@@ -11,32 +11,61 @@ Code, flow Node-RED et images : [dossier P2 du dépôt](https://github.com/Ousma
 |---|---|---|
 | `Repos_Normal` | assis, debout ou allongé, sans bouger | non |
 | `Activite_Normale` | marcher, courir, s'asseoir, se baisser, sauter, trébucher | non |
-| `Chute_Detresse` | chute avec impact | **oui**, si la confiance est d'au moins 0,80 |
+| `Chute_Detresse` | chute avec impact | **oui**, au-dessus du seuil de confiance |
 
-Le rythme cardiaque (ECG, AD8232) est affiché en complément. Il n'entre pas dans le modèle et ne déclenche pas d'alarme.
+Un second capteur, l'AD8232 (ECG), a son propre modèle, présenté en section 11. Il ne déclenche pas d'alarme.
 
 **Pourquoi sur la carte ?** L'accélération brute ne quitte pas l'ESP32 : seul le résultat est envoyé. C'est plus rapide, plus économe en réseau et plus respectueux de la vie privée.
 
 ## 2. Architecture
 
-<img width="2400" height="1560" alt="architecture_tinyml" src="https://github.com/user-attachments/assets/762ef2ca-e71d-4dc7-bdf1-864dcadb3a40" />
+<img width="2400" height="1550" alt="architecture_tinyml_v2" src="https://github.com/user-attachments/assets/4157ec58-9ce1-4418-97a9-0903b68b546e" />
+### Branchements
 
-| Topic MQTT | De | Vers | Exemple |
-|---|---|---|---|
-| `tinyml/prediction` | Nœud principal | Node-RED | `{"classe":"Repos_Normal","confiance":0.97,"inference_ms":14.2,"numero":12,"electrodes":true,"bpm":72}` |
-| `tinyml/etat` | Nœud principal | Node-RED | `{"actif":true}` (modèle et MPU6050 en marche) |
-| `sante/etat` (existant) | Nœud principal | Node-RED | `online` ou `offline` |
-| `tinyml/alarme/etat` | Node-RED | Pilotage | `{"active":true}` (message conservé par Mosquitto) |
-| `tinyml/alarme/acquit` | Pilotage | Node-RED | `{"acquit":true}` |
-
-| Élément (nœud principal) | Broche du module | Broche FireBeetle ESP32 |
+| Capteur | Broche du capteur | Broche FireBeetle ESP32 |
 |---|---|---|
-| MPU6050 | SDA, SCL | D2 (IO25), D3 (IO26), partagées avec le MAX30102 |
+| MPU6050 | VCC | 3V3 |
+| MPU6050 | GND | GND |
+| MPU6050 | SCL | SCL (IO22) |
+| MPU6050 | SDA | SDA (IO21) |
+| AD8232 | 3.3V | 3V3 |
+| AD8232 | GND | GND |
+| AD8232 | LO- | D3 (IO26) |
+| AD8232 | LO+ | D2 (IO25) |
 | AD8232 | OUTPUT | A2 (IO34) |
-| AD8232 | LO+, LO- | D4 (IO27), D7 (IO13) |
-| Les deux | alimentation | 3V3, GND |
 
-**Choix de câblage.** L'ESP32 n'a que deux bus I2C. Le premier (IO21, IO22) relie déjà le nœud principal au nœud de diagnostic. Le MPU6050 partage donc le second avec le capteur cardiaque MAX30102 : c'est possible car leurs adresses sont différentes (0x68 et 0x57). Un verrou (mutex) empêche deux lectures simultanées sur ce bus.
+Ces broches sont aussi celles de la partie Infrastructure (liaison avec le nœud de diagnostic sur IO21 et IO22, capteur cardiaque MAX30102 sur IO25 et IO26). Ces éléments sont donc débranchés du nœud principal pendant la partie TinyML.
+
+### Programmes
+
+| Programme | Capteur | Classes | Bibliothèque Edge Impulse |
+|---|---|---|---|
+| `P2/MCU6050.ino` | MPU6050 | chute, repos, activité | `Detection_Chute_inferencing` |
+| `P2/AD8232.ino` | AD8232 | course, marche, repos | `ECG-AD8232_inferencing` |
+
+Chaque programme embarque son propre modèle : on téléverse celui du capteur à tester.
+
+Bibliothèques Arduino : Adafruit MPU6050, Adafruit Unified Sensor, Adafruit BusIO, PubSubClient, et le `.zip` du modèle.
+
+### Topics MQTT
+
+| Topic | Contenu |
+|---|---|
+| `MCU6050/coordonnees` | accélération x, y, z, toutes les 100 ms |
+| `tinyml/prediction/chute` | confiance de la classe chute |
+| `tinyml/prediction/repos` | confiance de la classe repos |
+| `tinyml/prediction/activite` | confiance de la classe activité |
+| `AD8232/ECG` | signal ECG brut |
+| `AD8232/etat`, `AD8232/LOplus`, `AD8232/LOmoins` | état des électrodes |
+| `tinyml/prediction/course`, `tinyml/prediction/marche`, `tinyml/prediction/repos` | confiance des classes du modèle ECG |
+| `pilotage/led` | commande de la LED (Node-RED vers Pilotage) |
+| `pilotage/bouton` | appui sur le bouton (Pilotage vers Node-RED) |
+
+Exemple de message sur `tinyml/prediction/chute` :
+
+```json
+{"classe":"chute","classe_modele":"chute_detresse","confiance":0.9300,"predite":true,"classe_predite":"chute","inference_ms":48.000,"dsp_ms":47,"classification_ms":1}
+```
 
 ## 3. Données
 
@@ -57,7 +86,7 @@ Jeu open source **SisFall**. Aucune donnée synthétique.
 | Signal | accéléromètre 3 axes (ADXL345) | accéléromètre 3 axes (MPU6050) |
 | Plage | ±16 g | ±16 g |
 | Fréquence | 200 Hz, ramenée à 100 Hz | 100 Hz |
-| Position | ceinture, devant, Y vers le bas | tenu à hauteur de ceinture, Y vers le bas |
+| Position | ceinture, devant, Y vers le bas | tenu à la main à hauteur de ceinture |
 
 ### Préparation (`P2/outils/preparer_sisfall.py`)
 1. **Conversion** : valeurs brutes vers m/s². L'ADXL345 code ±16 g sur 13 bits, donc `a = brut × 32 / 8192 × 9,80665`.
@@ -94,7 +123,7 @@ Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répart
 | Bloc | Réglage | Raison |
 |---|---|---|
 | Fenêtre | 2000 ms, soit 200 mesures × 3 axes | assez long pour contenir un impact |
-| Pas | 500 ms | 3 fenêtres par extrait, une décision toutes les 0,5 s |
+| Pas | 500 ms | 3 fenêtres par extrait à l'entraînement, donc plus d'exemples |
 | Traitement | Spectral Analysis | une chute se distingue par sa force et ses fréquences |
 | Apprentissage | Classification | 3 classes |
 
@@ -142,7 +171,7 @@ Précision du modèle int8, celui de la carte : **94,91 %**, sur 8 personnes abs
 - **Repos pris pour une activité : 2,3 %.** Sans conséquence non plus.
 - **Chute et repos ne sont jamais confondus.**
 
-Pour réduire les fausses alarmes, la carte fait la moyenne de 3 fenêtres successives, et l'alarme exige une confiance d'au moins 0,80.
+Pour limiter les fausses alarmes, l'alarme exige en plus une confiance minimale.
 
 L'erreur la plus grave est la chute manquée. La plus gênante est la fausse alarme, car l'aidant finit par ne plus réagir.
 
@@ -161,26 +190,26 @@ La quantification int8 remplace les nombres de 32 bits par des entiers de 8 bits
 
 La quantification rend le classifieur plus rapide, mais la latence totale change à peine : presque tout le temps est pris par le calcul des caractéristiques, qui reste le même. La RAM est identique et la Flash n'est pas réduite. Notre réseau est très petit (1 043 paramètres), donc il y a peu à gagner : la quantification est surtout utile pour de gros modèles. La précision baisse de 0,4 point.
 
-Les deux versions conviennent à notre usage. Nous avons retenu l'int8, plus rapide sur le classifieur. Dans les deux cas, une décision prend environ 50 ms, alors que nous en prenons une toutes les 500 ms.
+Les deux versions conviennent à notre usage. Nous avons retenu l'int8, plus rapide sur le classifieur. Dans les deux cas, une décision prend environ 50 ms, alors que chaque fenêtre dure 2 s.
 
 ## 8. Export et intégration
 
 1. *Deployment > Arduino library*, Quantized (int8), Build.
 2. Arduino IDE : *Croquis > Inclure une bibliothèque > Ajouter la bibliothèque .ZIP*.
-3. Dans `P2/noeud_principal/tinyml.h`, vérifier le nom de la bibliothèque (`Detection_Chute_inferencing.h`) et passer `MODELE_PRET` à 1.
-4. Téléverser `noeud_principal.ino`. Il contient toute la partie Infrastructure ; les ajouts sont marqués `[TINYML]`.
+3. Ouvrir `P2/MCU6050.ino`, renseigner le Wi-Fi et l'adresse du broker, puis téléverser.
 
-| Fichier ou fonction | Rôle |
+| Partie du code | Rôle |
 |---|---|
-| `acquisition.h` | tâche prioritaire : lit les capteurs 100 fois par seconde, même pendant l'inférence |
-| `bpm.h` | calcule le rythme cardiaque, renvoie 0 s'il n'est pas fiable |
-| `tinymlDemarrer()` | appelée à la fin de `setup()`, lance les mesures |
-| `tinymlBoucle()` | appelée à la fin de `loop()` : remplit la fenêtre de 2 s, puis la décale de 0,5 s après chaque décision |
-| `predire()` | appelle `run_classifier()`, lisse le résultat, l'affiche et le publie |
+| `setup()` | démarre le MPU6050 (plage ±16 g, filtre 44 Hz) et lance la tâche MQTT |
+| `acquerirFenetre()` | remplit une fenêtre de 2 s : 200 mesures de 3 axes, à 100 Hz |
+| `executerTinyML()` | appelle `run_classifier()`, affiche la classe, la confiance et le temps d'inférence |
+| `tacheMQTT()` | gère le Wi-Fi et MQTT dans une tâche séparée, pour ne pas retarder les mesures |
+| `publierPrediction()` | publie un message JSON par classe |
+| `publierCoordonnees()` | publie l'accélération toutes les 100 ms |
 
-**Lissage** : la décision est la moyenne des probabilités des 3 dernières fenêtres. Une fenêtre isolée mal classée ne suffit pas à déclencher l'alarme.
+Les mesures et les prédictions passent d'une tâche à l'autre par des files FreeRTOS. Tout le calcul est fait sur l'ESP32 : le PC sert seulement à lire le moniteur série.
 
-**Filtrage de l'ECG** : 1000 lectures par seconde, moyennées sur 20 ms. C'est une période exacte du 50 Hz, donc le parasite du secteur s'annule.
+Le programme traite une fenêtre, puis recommence : il donne une prédiction environ toutes les 2 s.
 
 ## 9. Test sur la carte
 
@@ -190,7 +219,7 @@ Les deux versions conviennent à notre usage. Nous avons retenu l'int8, plus rap
 | Flash utilisée (fin de compilation) | **[À COMPLÉTER]** |
 | RAM utilisée (fin de compilation) | **[À COMPLÉTER]** |
 
-**Conditions** : le capteur n'est pas porté. Il est tenu à la main à hauteur de ceinture, Y vers le bas, et la chute est imitée par un mouvement rapide vers un coussin.
+**Conditions** : le capteur n'est pas porté. Il est tenu à la main à hauteur de ceinture, et la chute est imitée par un mouvement rapide vers un coussin.
 
 | Geste (10 essais chacun) | Bien reconnus |
 |---|---|
@@ -204,18 +233,11 @@ Les deux versions conviennent à notre usage. Nous avons retenu l'int8, plus rap
 
 ## 10. Node-RED et alarme
 
-Le nouvel onglet **TinyML** s'ajoute aux onglets existants, qui ne sont pas modifiés.
+Un nouvel onglet **TinyML** s'ajoute aux onglets existants, qui ne sont pas modifiés. Il reçoit les prédictions de l'ESP32, affiche la classe et la confiance sur le dashboard, garde un historique et gère l'alarme de chute.
 
-1. L'ESP32 publie une prédiction toutes les 0,5 s.
-2. Si la classe est `Chute_Detresse` avec une confiance d'au moins 0,80, Node-RED active l'alarme : bannière rouge, ligne dans l'historique, message vers le Pilotage.
-3. La LED du Pilotage clignote.
-4. Un appui sur le bouton envoie l'acquittement. Node-RED coupe l'alarme, puis la LED s'éteint.
+**[À COMPLÉTER par Ousman : seuil de confiance utilisé, déclenchement de la LED, acquittement par le bouton]**
 
-Pendant une alarme, la LED clignote en priorité sur la commande `pilotage/led`, et l'appui sert à acquitter sans changer `pilotage/toggle`. En dehors d'une alarme, le nœud Pilotage fonctionne comme avant.
-
-La LED ne s'éteint qu'après la confirmation de Node-RED : la carte et le dashboard affichent toujours le même état. Après un acquittement, une pause de 3 s évite que la même chute relance l'alarme.
-
-**[À COMPLÉTER : capture du flow et du dashboard, avec et sans alarme]**
+**[À COMPLÉTER par Ousman : capture du flow et du dashboard, avec et sans alarme]**
 
 ## 11. Modèle ECG avec l'AD8232
 
@@ -244,7 +266,9 @@ La LED ne s'éteint qu'après la confirmation de Node-RED : la carte et le dashb
 - Les chutes de SisFall sont simulées, surtout par de jeunes adultes : ce ne sont pas de vraies chutes de personnes âgées.
 - Le capteur de SisFall n'est pas le nôtre, et notre test est fait à la main : il prouve que la chaîne fonctionne, pas qu'elle détecterait toutes les chutes réelles.
 - Le capteur doit être dans le même sens qu'à l'entraînement.
+- Les fenêtres de 2 s se suivent sans se chevaucher : un impact peut tomber entre deux fenêtres ou tout au bord.
 - Trébucher, sauter ou s'allonger très vite peut déclencher une fausse alarme.
-- Le rythme cardiaque n'est lisible qu'au repos. Le système ne détecte ni arythmie, ni infarctus : ce n'est pas un dispositif médical.
+- Le mouvement perturbe fortement l'ECG. Le système ne détecte ni arythmie, ni infarctus : ce n'est pas un dispositif médical.
 - L'immobilité après la chute n'est pas vérifiée.
 - Sans Wi-Fi, l'inférence continue mais l'alarme n'est pas transmise.
+- Les deux modèles ne tournent pas en même temps, et la partie Infrastructure du nœud principal est débranchée pendant la partie TinyML.
