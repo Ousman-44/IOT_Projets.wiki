@@ -246,11 +246,79 @@ La carte est environ 4 fois plus rapide que l'estimation, et l'inférence repré
 
 ## 10. Node-RED et alarme
 
-Un nouvel onglet **TinyML** s'ajoute aux onglets existants, qui ne sont pas modifiés. Il reçoit les prédictions de l'ESP32, affiche la classe et la confiance sur le dashboard, garde un historique et gère l'alarme de chute.
+Nous avons ajouté un onglet **TinyML** au dashboard Node-RED, en complément de la partie Infrastructure. Le flow centralise les données des ESP32 via le broker MQTT hébergé sur le Raspberry Pi.
 
-**[À COMPLÉTER par Ousman : seuil de confiance utilisé, déclenchement de la LED, acquittement par le bouton]**
+### Fonctionnement du flow
 
-**[À COMPLÉTER par Ousman : capture du flow et du dashboard, avec et sans alarme]**
+Le flow Node-RED est organisé autour de quatre fonctionnalités principales :
+
+- **Acquisition des signaux bruts :** affichage en temps réel des accélérations sur les axes X, Y et Z du MPU6050, ainsi que du signal ECG de l'AD8232.
+- **Visualisation des prédictions TinyML :** affichage des niveaux de confiance des trois classes de chaque modèle sous forme de jauges et de diagrammes circulaires, de la classe prédite ainsi que des temps d'inférence, de traitement du signal et de classification.
+- **Historique des détections :** conservation des 20 dernières prédictions avec l'heure, le capteur, la classe prédite, la confiance et le temps d'inférence.
+- **Gestion de l'alarme :** analyse des informations reçues et transmission d'une commande MQTT vers l'ESP32 de pilotage.
+
+L'inférence est réalisée directement sur les ESP32 à l'aide des modèles exportés depuis Edge Impulse. Node-RED ne réalise aucun calcul d'inférence : il supervise les résultats et applique la logique de déclenchement de l'alarme.
+
+### Gestion de l'alarme
+
+Le nœud Function **Gestion alarme** prend en compte trois informations :
+
+| Topic MQTT | Information |
+| --- | --- |
+| `tinyml/MCU6050/chute` | Détection et confiance de la classe chute |
+| `AD8232/etat` | État de connexion des électrodes du capteur ECG |
+| `pilotage/toggle` | Activation ou désactivation du mode de surveillance |
+
+Lorsque la surveillance est activée, l'alarme se déclenche si une chute est prédite avec une confiance supérieure ou égale à **80 %**, ou si les électrodes de l'AD8232 sont déconnectées. Le seuil permet de limiter les déclenchements liés aux prédictions peu confiantes. Le modèle ECG ne déclenche pas d'alarme à partir des classes repos, marche ou course : seule la déconnexion des électrodes constitue ici une alerte technique.
+
+```mermaid
+flowchart TD
+    A["MPU6050 : chute prédite<br/>Confiance ≥ 80 %"] --> C{"OU"}
+    B["AD8232 : électrodes<br/>déconnectées"] --> C
+    C --> E{"ET"}
+    D["Bouton : surveillance ON"] --> E
+    E --> F["Alarme active"]
+    F --> G["Dashboard : affichage de l'alerte"]
+    F --> H["MQTT : pilotage/led = ON"]
+    H --> I["ESP32 Pilotage : LED allumée"]
+    J["Appui sur le bouton : passage à OFF"] --> K["Acquittement de l'alarme"]
+    K --> L["MQTT : pilotage/led = OFF"]
+    L --> M["ESP32 Pilotage : LED éteinte"]
+```
+
+*Logique de déclenchement et d'acquittement de l'alarme.*
+
+Lors du déclenchement de l'alarme, Node-RED publie la commande `ON` sur le topic `pilotage/led`. L'ESP32 de pilotage reçoit cette commande et allume la LED connectée au GPIO 26. Une alerte indiquant la cause du déclenchement apparaît également sur le dashboard.
+
+### Acquittement de l'alarme
+
+L'alarme reste active même si la situation ayant provoqué son déclenchement disparaît. L'utilisateur doit appuyer sur le bouton physique connecté au GPIO 27 pour acquitter l'alarme.
+
+Cet appui fait passer le mode de surveillance à `OFF`. Node-RED réinitialise alors l'alarme et envoie la commande `OFF` sur le topic `pilotage/led`. Un nouvel appui permet de réactiver la surveillance.
+
+| Mode de surveillance | Situation | État attendu de la LED |
+| --- | --- | --- |
+| OFF | Toutes situations | Éteinte |
+| ON | Situation normale, sans alarme préalable | Éteinte |
+| ON | Chute prédite avec 95 % de confiance | Allumée |
+| ON | Chute prédite avec 50 % de confiance, ECG connecté, sans alarme préalable | Éteinte |
+| ON | Électrodes ECG déconnectées | Allumée |
+| ON | Retour à la normale après une alarme | Allumée jusqu'à acquittement |
+| Passage à OFF | Acquittement par le bouton | Éteinte |
+
+### Dashboard TinyML
+
+L'interface, réalisée avec FlowFuse Dashboard 2.0, est divisée en cinq groupes :
+
+| Groupe | Informations affichées |
+| --- | --- |
+| Pilotage et alarme | Mode de surveillance, état du bouton, connexion de l'ESP32 Pilotage, état des électrodes, commande LED et motif de l'alarme |
+| Signaux bruts | Courbes d'accélération X, Y et Z et signal ECG brut |
+| TinyML — Accélération | Classes chute, repos et activité, niveaux de confiance, prédiction et temps de calcul |
+| TinyML — ECG | Classes course, marche et repos, niveaux de confiance, prédiction et temps de calcul |
+| Historique des détections | Tableau des 20 dernières prédictions |
+
+**Limite :** l'indicateur LED affiche la dernière commande MQTT envoyée, et non une mesure de l'état physique de la LED. Il ne permet donc pas de détecter un faux contact. Ce prototype ne constitue pas un dispositif médical.
 
 ## 11. Modèle ECG avec l'AD8232
 
