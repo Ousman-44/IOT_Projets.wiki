@@ -98,8 +98,7 @@ Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répart
 | Traitement | Spectral Analysis | une chute se distingue par sa force et ses fréquences |
 | Apprentissage | Classification | 3 classes |
 
-<img width="1540" height="817" alt="create_impulse" src="https://github.com/user-attachments/assets/ae4fe179-d4c6-4e71-82ce-21d21b8f90af" />
-
+<img width="730" height="457" alt="data_explorer" src="https://github.com/user-attachments/assets/597e7011-5ab1-4e89-9da9-128880dc5861" />
 ### Traitement du signal
 Spectral Analysis remplace 600 valeurs par 39 caractéristiques (13 par axe), avec une FFT de longueur 16 et sans filtre :
 - **RMS** : force moyenne du mouvement. Presque nulle au repos, élevée lors d'un impact.
@@ -125,7 +124,7 @@ Réseau : 39 entrées, Dense 20, Dense 10, 3 sorties (softmax), soit 1 043 param
 
 En validation, le modèle reconnaît 98,3 % des fenêtres de chute, et seulement 0,4 % des fenêtres d'activité sont prises pour une chute. La principale confusion est `Activite_Normale` classée en `Repos_Normal` (7,6 %) : certains gestes lents contiennent des moments presque immobiles. Sur la vue ci-dessous, ce sont les points rouges du groupe de droite.
 
-![Erreurs de classification](https://raw.githubusercontent.com/Ousman-44/IOT_Projets/main/P2/images/data_explorer.png)
+<img width="730" height="457" alt="data_explorer" src="https://github.com/user-attachments/assets/d7fb3383-5fe3-48f8-b996-12a8bf4dbf80" />
 
 Les données de validation sont tirées du jeu d'entraînement et peuvent venir des mêmes personnes. Le vrai test est donc celui de la section 6.
 
