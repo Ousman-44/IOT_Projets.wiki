@@ -482,9 +482,9 @@ L'essai 1 améliore la détection de `course` (66,9 % → 74,5 %) mais **multipl
 | RAM | 16,6 Ko | **1,5 Ko** | 1,9 Ko |
 | Flash | — | **17,6 Ko** | 24,8 Ko |
 | Total | | **41 ms, 16,6 Ko de RAM** | 46 ms, 16,6 Ko de RAM |
-| Précision (test) | | **[À COMPLÉTER : Run model testing en int8]** | 68,74 % |
+| Précision (test) | | **68,39 %** | 68,74 % |
 
-La quantification **int8** divise le temps du classifieur par 6 et réduit sa Flash de 29 %. L'effet sur le total reste faible, car c'est le **traitement du signal** (FFT de 1 024 points) qui domine. Le modèle complet utilise environ 3 % de la RAM de l'ESP32 (≈ 520 Ko).
+La quantification **int8** divise le temps du classifieur par 6 et réduit sa Flash de 29 %, pour une perte de précision de seulement **0,35 point** (68,74 % en float32 contre 68,39 % en int8). Ces deux précisions sont celles du **modèle déployé, celui de l'essai 1**. L'effet sur le total reste faible, car c'est le **traitement du signal** (FFT de 1 024 points) qui domine. Le modèle complet utilise environ 3 % de la RAM de l'ESP32 (≈ 520 Ko).
 
 ### Utilisation dans le projet
 
