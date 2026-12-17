@@ -98,6 +98,8 @@ Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répart
 | Traitement | Spectral Analysis | une chute se distingue par sa force et ses fréquences |
 | Apprentissage | Classification | 3 classes |
 
+<img width="1540" height="817" alt="create_impulse" src="https://github.com/user-attachments/assets/ae4fe179-d4c6-4e71-82ce-21d21b8f90af" />
+
 ### Traitement du signal
 Spectral Analysis remplace 600 valeurs par 39 caractéristiques (13 par axe), avec une FFT de longueur 16 et sans filtre :
 - **RMS** : force moyenne du mouvement. Presque nulle au repos, élevée lors d'un impact.
