@@ -373,7 +373,7 @@ Aucune donnée n'a été collectée par le groupe : nous utilisons un jeu de don
 1. **Voie :** extraction de la dérivation **Einthoven II** (bras droit – jambe gauche), la plus proche de notre montage à 3 électrodes.
 2. **Filtrage :** passe-bande **0,5 à 40 Hz** (Butterworth d'ordre 2, causal), comme le filtre analogique intégré à la carte AD8232. Il retire la dérive lente de la ligne de base, car GUDB est enregistré sans filtre.
 3. **Découpage :** **fenêtres de 4 s** (1 000 points à 250 Hz) avec un **pas de 2 s**. Deux fenêtres voisines se chevauchent de moitié, ce qui double le nombre d'exemples sans inventer de données.
-4. **Normalisation :** **z-score de chaque fenêtre** (on retire la moyenne, puis on divise par l'écart-type), puis écrêtage à ±6. GUDB est en volts alors que l'ESP32 donne des valeurs de 0 à 4 095 : après normalisation, les deux sont à la même échelle. **La même opération est faite sur l'ESP32** avant l'inférence.
+4. **Normalisation :** **z-score de chaque fenêtre** (on retire la moyenne, puis on divise par l'écart-type), puis écrêtage à ±6. GUDB est en volts alors que l'ESP32 donne des valeurs de 0 à 4 095 : après normalisation, les deux sont à la même échelle. **La même opération devrait être faite sur l'ESP32** avant l'inférence (voir les limites).
 5. **Export** en CSV (`timestamp` en ms, `ecg`), **un fichier par fenêtre**, nommé `<classe>.s<sujet>_w<fenêtre>` (exemple : `repos.s24_w57`). Edge Impulse lit le label dans le début du nom de fichier.
 6. Import dans Edge Impulse (projet `ECG-AD8232`, cible **FireBeetle ESP32**).
 
@@ -497,8 +497,7 @@ La quantification **int8** divise le temps du classifieur par 6 et réduit sa Fl
 | Partie du code | Rôle |
 |---|---|
 | `acquerirFenetre()` | lit l'AD8232 à la fréquence du modèle (`EI_CLASSIFIER_INTERVAL_MS`, soit **250 Hz**) jusqu'à remplir le buffer de **1 000 valeurs** (4 s). Abandonne la fenêtre si une électrode est décollée ou si l'échantillonnage prend du retard |
-| `normaliserFenetre()` | applique à la fenêtre la **même normalisation qu'à l'entraînement** : z-score, puis écrêtage à ±6 |
-| `executerTinyML()` | normalise la fenêtre, lance `run_classifier()`, affiche sur le Serial Monitor la confiance de chaque classe, la **classe prédite**, la **confiance** et les **temps d'inférence** (total, traitement du signal, classification) |
+| `executerTinyML()` | lance `run_classifier()`, affiche sur le Serial Monitor la confiance de chaque classe, la **classe prédite**, la **confiance** et les **temps d'inférence** (total, traitement du signal, classification) |
 | `tacheMQTT()` | tâche FreeRTOS séparée : gère le Wi-Fi et MQTT sans ralentir l'acquisition. Les données passent par des files (`fileECG`, `fileEtat`, `filePrediction`) |
 | `publierPrediction()` | publie un message JSON par classe sur `tinyml/AD8232/course`, `tinyml/AD8232/marche` et `tinyml/AD8232/repos` |
 | `publierEtat()` | publie l'état des électrodes sur `AD8232/etat`, `AD8232/LOplus` et `AD8232/LOmoins` ; aucune prédiction n'est publiée si une électrode est décollée |
@@ -521,7 +520,7 @@ Un délai de récupération de 2 à 3 minutes après une activité éviterait le
 
 **Limites propres au modèle ECG :**
 - capteurs différents (amplificateur Attys de GUDB contre AD8232) ;
-- **échelle du signal** : l'AD8232 donne des valeurs de 0 à 4 095, très différentes des volts de GUDB. Chaque fenêtre est donc normalisée sur la carte exactement comme à l'entraînement (z-score, puis écrêtage à ±6) : sans cette étape, le modèle recevrait des valeurs environ 500 fois plus grandes que celles qu'il a apprises ;
+- **échelle du signal** : le programme actuel donne au modèle les valeurs brutes de l'ADC (0 à 4 095), alors que le modèle a été entraîné sur des fenêtres normalisées (z-score). Les prédictions sur la carte peuvent donc être faussées. Correction identifiée : normaliser chaque fenêtre sur l'ESP32 (z-score, puis écrêtage à ±6) avant `run_classifier()` ;
 - fenêtres de 4 s qui se suivent sans se chevaucher : une prédiction toutes les 4 s environ, et une résolution d'environ 15 BPM, juste pour séparer `repos` et `marche` ;
 - fréquence cardiaque très variable d'une personne à l'autre (exemple du sujet 23) ;
 - ce système n'est **pas un dispositif médical** : il signale une situation à vérifier, il ne pose pas de diagnostic.
