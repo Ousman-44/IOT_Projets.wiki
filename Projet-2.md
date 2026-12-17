@@ -98,14 +98,13 @@ Après l'import : 4907 extraits de 3 s, soit 4 h 05 min 21 s de mesures, répart
 | Traitement | Spectral Analysis | une chute se distingue par sa force et ses fréquences |
 | Apprentissage | Classification | 3 classes |
 
-<img width="730" height="457" alt="data_explorer" src="https://github.com/user-attachments/assets/597e7011-5ab1-4e89-9da9-128880dc5861" />
 ### Traitement du signal
 Spectral Analysis remplace 600 valeurs par 39 caractéristiques (13 par axe), avec une FFT de longueur 16 et sans filtre :
 - **RMS** : force moyenne du mouvement. Presque nulle au repos, élevée lors d'un impact.
 - **Asymétrie et kurtosis** : forme du signal. Un pic isolé donne une kurtosis forte, une marche régulière une kurtosis faible.
 - **Puissance par bande de fréquences** : marcher concentre l'énergie dans les basses fréquences, un choc l'étale.
 
-<img width="730" height="457" alt="data_explorer" src="https://github.com/user-attachments/assets/d7fb3383-5fe3-48f8-b996-12a8bf4dbf80" />
+<img width="1540" height="817" alt="create_impulse" src="https://github.com/user-attachments/assets/ae4fe179-d4c6-4e71-82ce-21d21b8f90af" />
 
 Le Feature explorer montre trois groupes bien séparés. `Repos_Normal` est nettement isolé, car un capteur immobile donne une énergie presque nulle. `Activite_Normale` est la classe la plus étalée : elle regroupe des gestes très différents, de la marche au saut. Quelques points se mélangent entre `Activite_Normale` et `Chute_Detresse` : certains gestes brusques, comme trébucher ou s'asseoir vite, peuvent ressembler à un impact. Quelques activités se trouvent aussi dans le groupe du repos, probablement des gestes lents. Cette vue est une projection en 2D de 39 caractéristiques : elle donne une tendance, pas une mesure de performance.
 
