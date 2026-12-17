@@ -344,7 +344,7 @@ Aucune donnée n'a été collectée par le groupe : nous utilisons un jeu de don
 | Auteurs | L. Howell et B. Porr, Université de Glasgow (2018) |
 | Lien | http://researchdata.gla.ac.uk/716/ (miroir : https://github.com/berndporr/ECG-GUDB) |
 | DOI | 10.5525/gla.researchdata.716 (miroir GitHub : 10.5281/zenodo.10925419) |
-| Licence | License: CC BY 4.0 |
+| Licence | CC BY 4.0 (utilisation libre, à condition de citer les auteurs) |
 | Sujets | 25 personnes (numérotées 00 à 24) |
 | Activités | 5 tâches de 2 minutes : assis, test de maths sur tablette, marche sur tapis, course sur tapis, vélo à bras |
 | Voies | Einthoven II et III (câbles), et ceinture thoracique (≈ V2-V1) |
@@ -368,12 +368,14 @@ Aucune donnée n'a été collectée par le groupe : nous utilisons un jeu de don
 | `maths` | — | ❌ difficile à distinguer de `repos` et à démontrer |
 | `hand_bike` | — | ❌ pas d'équivalent dans le modèle de chute |
 
-**Étapes :**
-1. Extraction de la voie ECG : **[À COMPLÉTER par Ela : voie utilisée (Einthoven II ?) et outil utilisé]**.
-2. Découpage de chaque enregistrement de 2 minutes en **fenêtres de 4 s** (1 000 points à 250 Hz).
-3. Mise à l'échelle du signal : les valeurs importées sont centrées autour de 0 (environ −4 à +6) **[À COMPLÉTER par Ela : méthode exacte de normalisation]**.
-4. Export en CSV, **un fichier par fenêtre**, nommé `<classe>.s<sujet>_w<fenêtre>` (exemple : `repos.s24_w57`). Edge Impulse lit le label dans le début du nom de fichier.
-5. Import dans Edge Impulse (projet `ECG-AD8232`, cible **FireBeetle ESP32**).
+**Étapes :** toute la préparation est faite par le script Python `prepare_ecg_gudb.py` (bibliothèques numpy et scipy).
+
+1. **Voie :** extraction de la dérivation **Einthoven II** (bras droit – jambe gauche), la plus proche de notre montage à 3 électrodes.
+2. **Filtrage :** passe-bande **0,5 à 40 Hz** (Butterworth d'ordre 2, causal), comme le filtre analogique intégré à la carte AD8232. Il retire la dérive lente de la ligne de base, car GUDB est enregistré sans filtre.
+3. **Découpage :** **fenêtres de 4 s** (1 000 points à 250 Hz) avec un **pas de 2 s**. Deux fenêtres voisines se chevauchent de moitié, ce qui double le nombre d'exemples sans inventer de données.
+4. **Normalisation :** **z-score de chaque fenêtre** (on retire la moyenne, puis on divise par l'écart-type), puis écrêtage à ±6. GUDB est en volts alors que l'ESP32 donne des valeurs de 0 à 4 095 : après normalisation, les deux sont à la même échelle. **La même opération est faite sur l'ESP32** avant l'inférence.
+5. **Export** en CSV (`timestamp` en ms, `ecg`), **un fichier par fenêtre**, nommé `<classe>.s<sujet>_w<fenêtre>` (exemple : `repos.s24_w57`). Edge Impulse lit le label dans le début du nom de fichier.
+6. Import dans Edge Impulse (projet `ECG-AD8232`, cible **FireBeetle ESP32**).
 
 **Séparation entraînement / test par personne.** Pour mesurer la capacité du modèle à reconnaître des personnes **jamais vues**, aucun sujet n'apparaît des deux côtés :
 
@@ -402,7 +404,7 @@ Les classes sont **équilibrées**, il n'a donc pas été nécessaire de pondér
 | v1 | passe-haut 0,5 Hz | 1 024 | parmi les 5 caractéristiques les plus importantes, **3 sont autour de 50 Hz** (49,93-50,17 Hz, 50,66-50,9 Hz, 51,15-51,39 Hz) |
 | **v2 (retenue)** | **passe-bas 40 Hz** | 1 024 | les caractéristiques à 50 Hz disparaissent |
 
-**Le problème du 50 Hz (v1).** 50 Hz n'est pas un signal cardiaque : c'est le **parasite du réseau électrique** (GUDB a été enregistré au Royaume-Uni). Son intensité varie selon l'activité (tapis roulant, câbles en mouvement). Le modèle apprenait donc l'**environnement d'enregistrement**, ce qui ne se retrouverait pas sur notre AD8232. Le passe-bas à 40 Hz supprime ce parasite tout en gardant l'information utile de l'ECG.
+**Le problème du 50 Hz (v1).** 50 Hz n'est pas un signal cardiaque : c'est le **parasite du réseau électrique** (GUDB a été enregistré au Royaume-Uni). Son intensité varie selon l'activité (tapis roulant, câbles en mouvement). Le modèle apprenait donc l'**environnement d'enregistrement**, ce qui ne se retrouverait pas sur notre AD8232. Le passe-bas à 40 Hz supprime ce parasite tout en gardant l'information utile de l'ECG. Le filtre de la préparation (ordre 2) ne l'atténuait que faiblement, d'où ce second filtre, d'ordre 6, dans Edge Impulse.
 
 **[Capture : Feature importance v1 (avec 50 Hz)]**
 
@@ -495,7 +497,8 @@ La quantification **int8** divise le temps du classifieur par 6 et réduit sa Fl
 | Partie du code | Rôle |
 |---|---|
 | `acquerirFenetre()` | lit l'AD8232 à la fréquence du modèle (`EI_CLASSIFIER_INTERVAL_MS`, soit **250 Hz**) jusqu'à remplir le buffer de **1 000 valeurs** (4 s). Abandonne la fenêtre si une électrode est décollée ou si l'échantillonnage prend du retard |
-| `executerTinyML()` | lance `run_classifier()`, affiche sur le Serial Monitor la confiance de chaque classe, la **classe prédite**, la **confiance** et les **temps d'inférence** (total, traitement du signal, classification) |
+| `normaliserFenetre()` | applique à la fenêtre la **même normalisation qu'à l'entraînement** : z-score, puis écrêtage à ±6 |
+| `executerTinyML()` | normalise la fenêtre, lance `run_classifier()`, affiche sur le Serial Monitor la confiance de chaque classe, la **classe prédite**, la **confiance** et les **temps d'inférence** (total, traitement du signal, classification) |
 | `tacheMQTT()` | tâche FreeRTOS séparée : gère le Wi-Fi et MQTT sans ralentir l'acquisition. Les données passent par des files (`fileECG`, `fileEtat`, `filePrediction`) |
 | `publierPrediction()` | publie un message JSON par classe sur `tinyml/AD8232/course`, `tinyml/AD8232/marche` et `tinyml/AD8232/repos` |
 | `publierEtat()` | publie l'état des électrodes sur `AD8232/etat`, `AD8232/LOplus` et `AD8232/LOmoins` ; aucune prédiction n'est publiée si une électrode est décollée |
@@ -518,7 +521,7 @@ Un délai de récupération de 2 à 3 minutes après une activité éviterait le
 
 **Limites propres au modèle ECG :**
 - capteurs différents (amplificateur Attys de GUDB contre AD8232) ;
-- **échelle du signal** : le programme donne au modèle les valeurs brutes de l'ADC (0 à 4 095), alors que les données d'entraînement sont centrées autour de 0 (environ −4 à +6). Sans mise à la même échelle, les prédictions sur la carte peuvent être faussées **[À VÉRIFIER par Ela]** ;
+- **échelle du signal** : l'AD8232 donne des valeurs de 0 à 4 095, très différentes des volts de GUDB. Chaque fenêtre est donc normalisée sur la carte exactement comme à l'entraînement (z-score, puis écrêtage à ±6) : sans cette étape, le modèle recevrait des valeurs environ 500 fois plus grandes que celles qu'il a apprises ;
 - fenêtres de 4 s qui se suivent sans se chevaucher : une prédiction toutes les 4 s environ, et une résolution d'environ 15 BPM, juste pour séparer `repos` et `marche` ;
 - fréquence cardiaque très variable d'une personne à l'autre (exemple du sujet 23) ;
 - ce système n'est **pas un dispositif médical** : il signale une situation à vérifier, il ne pose pas de diagnostic.
