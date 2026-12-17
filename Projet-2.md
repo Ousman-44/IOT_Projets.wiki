@@ -19,7 +19,8 @@ Un second capteur, l'AD8232 (ECG), a son propre modèle, présenté en section 1
 
 ## 2. Architecture
 
-<img width="2400" height="1550" alt="architecture_tinyml_v2" src="https://github.com/user-attachments/assets/4157ec58-9ce1-4418-97a9-0903b68b546e" />
+<img width="2400" height="1550" alt="9b072bec-a64b-426c-a687-916c090663cc" src="https://github.com/user-attachments/assets/5ee6c78a-faa7-452a-bf92-2c656c667a45" />
+
 ### Branchements
 
 | Capteur | Broche du capteur | Broche FireBeetle ESP32 |
@@ -43,7 +44,7 @@ Ces broches sont aussi celles de la partie Infrastructure (liaison avec le nœud
 | `P2/MCU6050.ino` | MPU6050 | chute, repos, activité | `Detection_Chute_inferencing` |
 | `P2/AD8232.ino` | AD8232 | course, marche, repos | `ECG-AD8232_inferencing` |
 
-Chaque programme embarque son propre modèle : on téléverse celui du capteur à tester.
+Chaque programme embarque son propre modèle. Un ESP32 exécute un seul programme à la fois : on téléverse celui du capteur à tester.
 
 Bibliothèques Arduino : Adafruit MPU6050, Adafruit Unified Sensor, Adafruit BusIO, PubSubClient, et le `.zip` du modèle.
 
@@ -52,20 +53,24 @@ Bibliothèques Arduino : Adafruit MPU6050, Adafruit Unified Sensor, Adafruit Bus
 | Topic | Contenu |
 |---|---|
 | `MCU6050/coordonnees` | accélération x, y, z, toutes les 100 ms |
-| `tinyml/prediction/chute` | confiance de la classe chute |
-| `tinyml/prediction/repos` | confiance de la classe repos |
-| `tinyml/prediction/activite` | confiance de la classe activité |
+| `tinyml/MCU6050/chute` | confiance de la classe chute |
+| `tinyml/MCU6050/repos` | confiance de la classe repos |
+| `tinyml/MCU6050/activite` | confiance de la classe activité |
 | `AD8232/ECG` | signal ECG brut |
 | `AD8232/etat`, `AD8232/LOplus`, `AD8232/LOmoins` | état des électrodes |
-| `tinyml/prediction/course`, `tinyml/prediction/marche`, `tinyml/prediction/repos` | confiance des classes du modèle ECG |
+| `tinyml/AD8232/course`, `tinyml/AD8232/marche`, `tinyml/AD8232/repos` | confiance des classes du modèle ECG |
 | `pilotage/led` | commande de la LED (Node-RED vers Pilotage) |
 | `pilotage/bouton` | appui sur le bouton (Pilotage vers Node-RED) |
 
-Exemple de message sur `tinyml/prediction/chute` :
+Message reçu sur `tinyml/MCU6050/repos`, capteur immobile :
 
 ```json
-{"classe":"chute","classe_modele":"chute_detresse","confiance":0.9300,"predite":true,"classe_predite":"chute","inference_ms":48.000,"dsp_ms":47,"classification_ms":1}
+{"source":"MCU6050","classe":"repos","classe_modele":"repos_normal","confiance":0.9727,"predite":true,"classe_predite":"repos","inference_ms":11.932,"dsp_ms":11,"classification_ms":1}
 ```
+
+Vue des topics dans MQTT Explorer :
+
+<img width="1422" height="563" alt="318a9493-148c-4e98-9ce5-74ab3d5f13b8" src="https://github.com/user-attachments/assets/d75d1ddc-70d9-42af-a9b6-ad6e8a523436" />
 
 ## 3. Données
 
@@ -201,7 +206,7 @@ Les deux versions conviennent à notre usage. Nous avons retenu l'int8, plus rap
 | Partie du code | Rôle |
 |---|---|
 | `setup()` | démarre le MPU6050 (plage ±16 g, filtre 44 Hz) et lance la tâche MQTT |
-| `acquerirFenetre()` | remplit une fenêtre de 2 s : 200 mesures de 3 axes, à 100 Hz |
+| `acquerirFenetre()` | remplit une fenêtre de 2 s : 200 mesures de 3 axes, à 100 Hz. Remet aussi les axes X et Y dans le même sens que SisFall, car notre capteur est monté tourné d'un quart de tour |
 | `executerTinyML()` | appelle `run_classifier()`, affiche la classe, la confiance et le temps d'inférence |
 | `tacheMQTT()` | gère le Wi-Fi et MQTT dans une tâche séparée, pour ne pas retarder les mesures |
 | `publierPrediction()` | publie un message JSON par classe |
@@ -215,7 +220,7 @@ Le programme traite une fenêtre, puis recommence : il donne une prédiction env
 
 | Mesure | Valeur |
 |---|---|
-| Temps d'inférence (Serial Monitor) | **[À COMPLÉTER]** ms |
+| Temps d'inférence (Serial Monitor) | **12 ms** (traitement du signal 11 ms, classification 1 ms) |
 | Flash utilisée (fin de compilation) | **[À COMPLÉTER]** |
 | RAM utilisée (fin de compilation) | **[À COMPLÉTER]** |
 
@@ -227,9 +232,17 @@ Le programme traite une fenêtre, puis recommence : il donne une prédiction env
 | Marche, capteur tenu contre soi | **[À COMPLÉTER]** / 10 |
 | Chute imitée sur un coussin | **[À COMPLÉTER]** / 10 |
 
-**Comparaison avec Edge Impulse : [À COMPLÉTER]** (meilleur ou moins bon que sur le jeu de test, et pourquoi).
+**Comparaison avec Edge Impulse**
 
-**[À COMPLÉTER : capture du Serial Monitor]**
+| | Edge Impulse | Sur notre carte |
+|---|---|---|
+| Traitement du signal | 47 ms (estimation) | 11 ms |
+| Classification | 1 ms (estimation) | 1 ms |
+| Total | 48 ms (estimation) | 12 ms |
+
+La carte est environ 4 fois plus rapide que l'estimation, et l'inférence représente moins de 1 % de la durée d'une fenêtre (2 s). Capteur immobile, le modèle répond `repos_normal` avec 89,84 % de confiance, et 0 % pour la chute.
+
+<img width="508" height="718" alt="bcd42a41-755d-4737-a489-718e7663359a" src="https://github.com/user-attachments/assets/b59ca933-71c1-4fb8-810c-baa820e48839" />
 
 ## 10. Node-RED et alarme
 
