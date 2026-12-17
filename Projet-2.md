@@ -533,4 +533,3 @@ Un délai de récupération de 2 à 3 minutes après une activité éviterait le
 - Le mouvement perturbe fortement l'ECG. Le système ne détecte ni arythmie, ni infarctus : ce n'est pas un dispositif médical.
 - L'immobilité après la chute n'est pas vérifiée.
 - Sans Wi-Fi, l'inférence continue mais l'alarme n'est pas transmise.
-- Les deux modèles ne tournent pas en même temps, et la partie Infrastructure du nœud principal est débranchée pendant la partie TinyML.
