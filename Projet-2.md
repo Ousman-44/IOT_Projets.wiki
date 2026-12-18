@@ -388,7 +388,6 @@ Les classes sont **équilibrées**, il n'a donc pas été nécessaire de pondér
 
 ### Chaîne Edge Impulse et entraînement
 
-**[Capture : conception de la chaîne (Create impulse)]**
 
 | Bloc | Paramètres |
 |---|---|
@@ -406,7 +405,6 @@ Les classes sont **équilibrées**, il n'a donc pas été nécessaire de pondér
 
 **Le problème du 50 Hz (v1).** 50 Hz n'est pas un signal cardiaque : c'est le **parasite du réseau électrique** (GUDB a été enregistré au Royaume-Uni). Son intensité varie selon l'activité (tapis roulant, câbles en mouvement). Le modèle apprenait donc l'**environnement d'enregistrement**, ce qui ne se retrouverait pas sur notre AD8232. Le passe-bas à 40 Hz supprime ce parasite tout en gardant l'information utile de l'ECG. Le filtre de la préparation (ordre 2) ne l'atténuait que faiblement, d'où ce second filtre, d'ordre 6, dans Edge Impulse.
 
-**[Capture : Feature importance v1 (avec 50 Hz)]**
 
 **Caractéristiques les plus importantes après correction (v2) :**
 
@@ -418,11 +416,9 @@ Les classes sont **équilibrées**, il n'a donc pas été nécessaire de pondér
 | 4 | Spectral Power 2,56-2,81 Hz | **154 à 169 BPM** : la fréquence cardiaque en course |
 | 5 | Spectral Power 0,61-0,85 Hz | 37 à 51 BPM : plutôt respiration ou dérive lente |
 
-**[Capture : Feature importance v2]**
 
 **Feature explorer.** `repos` forme un groupe assez bien séparé. `marche` et `course` restent mélangées : leurs fréquences cardiaques se recouvrent, surtout entre une marche rapide et une course lente.
 
-**[Capture : Feature explorer v2]**
 
 L'option « Improve low frequency resolution », qui aurait affiné l'analyse autour de la fréquence cardiaque, n'a pas pu être utilisée : avec une FFT de 1 024, Edge Impulse exige au moins 5 120 points par fenêtre, alors que nos fenêtres en ont 1 000.
 
@@ -445,7 +441,6 @@ L'option « Improve low frequency resolution », qui aurait affiné l'analyse au
 | marche | 12,4 % | **72,2 %** | 15,4 % | 0,74 |
 | repos | 2,9 % | 12,7 % | **84,4 %** | 0,81 |
 
-**[Capture : Last training performance]**
 
 ### Résultats et analyse des erreurs
 
@@ -457,7 +452,6 @@ L'option « Improve low frequency resolution », qui aurait affiné l'analyse au
 | marche | 4,1 % | **52,4 %** | 43,5 % | 0,54 |
 | repos | 1,0 % | 11,0 % | **87,9 %** | 0,75 |
 
-**[Capture : Model testing]**
 
 **Analyse :**
 - **Écart validation / test (78,8 % → 69,1 %).** La validation est tirée au hasard parmi les fenêtres d'entraînement : elle contient des fenêtres des **mêmes personnes**. Le test porte sur des personnes **nouvelles**. L'écart montre que la fréquence et la forme de l'ECG varient beaucoup d'une personne à l'autre.
